@@ -65,3 +65,9 @@ Astra 使用自己的完整模型 ID。两款模型的流式请求均已实测�
 ## 官方协议参考
 
 使用 OpenAI [Responses 接口](https://developers.openai.com/api/reference/resources/responses/methods/create)。图片、工具和 JSON 格式分别参考[图片输入](https://developers.openai.com/api/docs/guides/images-vision)、[函数调用](https://developers.openai.com/api/docs/guides/function-calling)和[结构化输出](https://developers.openai.com/api/docs/guides/structured-outputs)。旧型号的历史测试见 [Responses](/cn/api-reference/responses)，其测试日期和范围不外推到 GPT-6.2。
+
+## 上下文与费用
+
+GPT-6.2 Astra 和 Sol 的计费门槛分别配置，不能根据名称相近或客户端上下文设置推断价格相同。2026-11-24 的 ChatGPT 分组配置中，Sol 普通档覆盖不超过 500,000 输入 tokens；Astra 普通档覆盖不超过 272,000 输入 tokens。
+
+输入量包含缓存读取和缓存写入，不包含输出；超过对应门槛后整次请求使用长上下文档单价。完整口径见 [GPT 上下文计费](/cn/models#gpt-上下文计费)，具体分组价格见[模型广场](https://code.heihuzi.ai/ai-models)。这些计费门槛不表示模型的最大上下文容量，也不会修改客户端自动压缩设置。
