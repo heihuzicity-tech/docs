@@ -23,11 +23,11 @@ curl --fail-with-body --silent --show-error \
 
 ## 使用流程
 
-1. `CreateAssetGroup` 创建素材组，记下返回的 `Id`（形如 `group-…`）。
+1. `CreateAssetGroup` 创建素材组，记下返回的 `Id`（形如 `group-…`）。**一个素材组可以放多张图**，同一个项目或同一批人物建一个组就够了，不需要一张图建一个组。
 2. `CreateAsset` 把图片链接存进素材组，记下返回的 `Id`（形如 `asset-…`）。
 3. 每隔几秒调用 `GetAsset`，直到 `Status` 变成 `Active`（审核通过）。
 4. 创建视频时，在参考图里填 `asset://<素材 ID>`。
-5. 不再需要时，用 `DeleteAsset`、`DeleteAssetGroup` 删除。
+5. 不再需要时，直接用 `DeleteAssetGroup` 连组带图一起删除；只删 `DeleteAsset` 会留下空组，空组同样占素材组名额。
 
 ## 身份验证
 
@@ -50,7 +50,7 @@ curl --fail-with-body --silent --show-error \
 
 返回 `{"Id": "group-…"}`。
 
-每个账号最多 10 个素材组，已有 10 个时再创建返回 409 `AssetLimitExceeded`，请先删除不用的素材组。
+每人默认最多 50 个素材组，实际以本站设置为准。已满时再创建，系统会先自动回收你名下最早的一个空组（已空置 10 分钟以上、里面没有素材）腾出名额；没有可回收的空组才返回 409 `AssetLimitExceeded`，错误信息里会写明已用数量和上限，请先删除不用的素材组。
 
 ### GetAssetGroup 查询素材组
 
@@ -98,7 +98,7 @@ curl --fail-with-body --silent --show-error \
 
 返回 `{"Id": "asset-…"}`。
 
-- 每个账号**大约每 20 秒只能创建 1 个素材**，太快会返回 429 `TooManyRequests`，响应头 `Retry-After` 写着要等几秒，等够后重试即可。查询、列表、修改、删除不受这个间隔限制。
+- 创建素材有频率限制，太快会返回 429 `TooManyRequests`，响应头 `Retry-After` 写着要等几秒，等够后重试即可。
 - 素材入库前会经过内容审核。不是图片的文件会被直接拒绝（400 `InvalidParameter.FormatUnsupported`）。
 - 本站**没有开放真人身份认证**，建议使用 AI 生成的虚拟人物形象；不保证真人照片能通过审核。
 - 可以在请求头里带 `Idempotency-Key`（最长 128 个字符）：网络中断后用同一个键重发，会拿到同一个素材，不会重复创建。
@@ -160,13 +160,11 @@ curl --fail-with-body --silent --show-error \
 
 ## 素材有效期
 
-素材和素材组不会永久保存，到期后自动删除：
+素材长期保留，直到你自己删除。素材组同样长期保留；只有素材组名额已满时，系统才会按上文 CreateAssetGroup 的说明回收空组。当前查询结果里不返回 `RetainUntil` 字段。
 
-- **用过的素材**：最后一次用它生成视频后保留 7 天；期间每用一次，都从那次重新算 7 天。
-- **没用过的素材**：创建后保留 24 小时。
-- **素材组**：最后一次往组里添加素材后保留 24 小时。组里还有素材时不会删除；组里的素材都删除后，到期的素材组随即自动删除。
+素材意外丢失时，**直接用原来的素材 ID 创建视频即可，系统会自动恢复，不用重新上传**。
 
-到期删除的素材和素材组**不能恢复**，再用 `GetAsset`、`GetAssetGroup` 查询会返回 404 `ResourceNotFound`。需要长期使用的人物形象，请保存好原图，过期后重新创建素材。
+你自己删除的素材和素材组是永久删除，**不能恢复**。需要长期使用的人物形象，请保存好原图。
 
 ## 响应格式
 
@@ -206,7 +204,7 @@ curl --fail-with-body --silent --show-error \
 | 401 | `SignatureDoesNotMatch` | 火山签名校验失败，例如签名后正文被改动 |
 | 401 | `SignatureReplayed` | 同一个签名的写操作重复提交，请重新签名 |
 | 401 | `RequestExpired` | 签名时间和服务器时间相差超过 15 分钟 |
-| 404 | `ResourceNotFound` | 素材或素材组不存在，或不属于你 |
+| 404 | `ResourceNotFound` | 素材或素材组不存在、已被删除，或不属于你；如果是空组被回收，错误信息会说明，请重新创建 |
 | 409 | `ResourceInUse` | 素材正被未结束的视频使用，暂时不能删除 |
-| 409 | `AssetLimitExceeded` | 素材组已达 10 个上限，请先删除不用的素材组 |
+| 409 | `AssetLimitExceeded` | 素材组已达上限且没有可自动回收的空组，或素材数量已达上限，请先删除不用的素材组或素材（错误信息写明已用数量和上限） |
 | 429 | `TooManyRequests` | 创建素材太快，按响应头 `Retry-After` 等待后重试 |
